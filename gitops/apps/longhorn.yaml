@@ -53,16 +53,19 @@ spec:
             # 12%, i.e. 120m on a 1-OCPU node): with a few small volumes 5% is
             # plenty, and the reservation counts against what a drain can move.
             guaranteedInstanceManagerCPU: '{"v1":"5","v2":"5"}'
-          # One replica of each controller instead of the chart's 3 (CSI
-          # sidecars, global manager) or 2 (UI): on a 2-node cluster with 1 OCPU
-          # each, the spare replicas are 9 pods mostly on the control plane, whose
-          # memory k3s server needs (see gitops/apps/argocd.yaml). A controller
-          # that dies is rescheduled within seconds; volume I/O does not depend
-          # on them (the instance managers serve it), only provisioning, attach,
-          # resize and snapshots wait meanwhile.
+          # Fewer controller replicas than the chart's 3 (CSI sidecars, global
+          # manager) or 2 (UI): on a 2-node cluster with 1 OCPU each, the spare
+          # replicas are pods mostly on the control plane, whose memory k3s
+          # server needs (see gitops/apps/argocd.yaml). A controller that dies is
+          # rescheduled within seconds; volume I/O does not depend on them (the
+          # instance managers serve it), only provisioning, attach, resize and
+          # snapshots wait meanwhile. The attacher and provisioner keep 2: while
+          # any volume is attached, longhorn-manager holds a minAvailable-1 PDB
+          # on each, so with one replica kured could never drain the node
+          # running it (it gives up after drainTimeout and retries forever).
           csi:
-            attacherReplicaCount: 1
-            provisionerReplicaCount: 1
+            attacherReplicaCount: 2
+            provisionerReplicaCount: 2
             resizerReplicaCount: 1
             snapshotterReplicaCount: 1
           longhornGlobalManager:
