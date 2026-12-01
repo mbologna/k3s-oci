@@ -371,6 +371,17 @@ variable "uptime_urls" {
   }
 }
 
+variable "uptime_vantage_point" {
+  type        = string
+  description = "APM public vantage point of the uptime check (e.g. OraclePublic-us-sanjose-1). OraclePublicExternal-* points count several runs each against the free tier's 10 an hour and are rejected; null takes the first other point OCI lists."
+  default     = null
+
+  validation {
+    condition     = var.uptime_vantage_point == null || !startswith(coalesce(var.uptime_vantage_point, "-"), "OraclePublicExternal-")
+    error_message = "OraclePublicExternal-* vantage points count several runs each: the free APM tier rejects a monitor on them every 10 minutes. Pick an OraclePublic-* point."
+  }
+}
+
 # ── Always Free guardrails ────────────────────────────────────────────────────
 
 variable "a1_free_ocpus" {

@@ -137,3 +137,39 @@ run "etcd_three_servers" {
     error_message = "etcd mode still points at a database."
   }
 }
+
+run "uptime_vantage_point_skips_external" {
+  command = apply
+
+  variables {
+    alert_email = "admin@example.com"
+    uptime_urls = ["https://app.example.com/healthz"]
+  }
+
+  override_data {
+    target = data.oci_apm_synthetics_public_vantage_points.this[0]
+    values = {
+      public_vantage_point_collection = [{
+        items = [
+          { name = "OraclePublicExternal-us-ashburn-1", display_name = "External", geo = [] },
+          { name = "OraclePublic-us-phoenix-1", display_name = "Phoenix", geo = [] },
+        ]
+      }]
+    }
+  }
+
+  assert {
+    condition     = local.uptime_vantage_point == "OraclePublic-us-phoenix-1"
+    error_message = "the uptime check runs from an OraclePublicExternal vantage point, which the free tier rejects."
+  }
+}
+
+run "uptime_vantage_point_rejects_external" {
+  command = plan
+
+  variables {
+    uptime_vantage_point = "OraclePublicExternal-us-ashburn-1"
+  }
+
+  expect_failures = [var.uptime_vantage_point]
+}
