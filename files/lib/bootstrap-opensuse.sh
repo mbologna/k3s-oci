@@ -22,13 +22,22 @@ gpgcheck=1
 repo_gpgcheck=0
 gpgkey=https://rpm.rancher.io/public.key
 REPO
+  # enable_tailscale: Tailscale's package from its repository for this Leap
+  # release, in the same snapshot.
+  local extra=""
+  if [[ -n "${TAILSCALE_AUTH_KEY}" ]]; then
+    # shellcheck disable=SC1091
+    curl -fsSL --retry 5 -o /etc/zypp/repos.d/tailscale.repo \
+      "https://pkgs.tailscale.com/stable/opensuse/leap/$(. /etc/os-release && echo "${VERSION_ID}")/tailscale.repo"
+    extra=tailscale
+  fi
   # /var/lib/rpm-state: the policy package's %pre needs it (get.k3s.io creates it
   # too). A zypper exit of 100-103 is success (restart/reboot hints).
   transactional-update --non-interactive run sh -c '
     mkdir -p /var/lib/rpm-state
     zypper --non-interactive --gpg-auto-import-keys install --no-recommends \
-      tar open-iscsi nfs-client k3s-selinux
-    rc=$?; case $rc in 0|10[0-3]) exit 0 ;; *) exit $rc ;; esac'
+      tar open-iscsi nfs-client k3s-selinux $0
+    rc=$?; case $rc in 0|10[0-3]) exit 0 ;; *) exit $rc ;; esac' "${extra}"
 
   # The image updates itself daily (transactional-update.timer, zypper dup) and
   # rebootmgr reboots into the result: both off, configure_os_updates() patches on
@@ -67,13 +76,19 @@ configure_os_updates() {
 #   --continue: build on the newest snapshot, so a pending one is not discarded.
 #   --drop-if-no-change: no snapshot (and no reboot) when nothing was patched.
 # Inside the snapshot, a zypper exit of 100-103 is success; a second pass applies
-# what 103 (the update stack was patched) deferred.
+# what 103 (the update stack was patched) deferred. zypper patch only sees
+# repositories with patch metadata, which Tailscale's lacks: the full run updates
+# its package too (enable_tailscale).
 transactional-update --non-interactive --continue --drop-if-no-change run sh -c '
   for pass in 1 2; do
     zypper --non-interactive --non-interactive-include-reboot-patches patch --auto-agree-with-licenses "$@"
     rc=$?
-    case $rc in 103) continue ;; 0|100|101|102) exit 0 ;; *) exit $rc ;; esac
-  done' sh "$@" || exit $?
+    case $rc in 103) continue ;; 0|100|101|102) break ;; *) exit $rc ;; esac
+  done
+  case " $* " in *" --category security "*) exit 0 ;; esac
+  [ -e /etc/zypp/repos.d/tailscale.repo ] || exit 0
+  zypper --non-interactive update --repo tailscale-stable
+  rc=$?; case $rc in 0|10[0-3]) exit 0 ;; *) exit $rc ;; esac' sh "$@" || exit $?
 
 # transactional-update leaves /run/reboot-needed while a new snapshot waits.
 if [ -e /run/reboot-needed ]; then

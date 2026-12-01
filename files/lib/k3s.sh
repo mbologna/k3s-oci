@@ -95,6 +95,7 @@ write_k3s_files
 seed_ca
 setup_k3s_memory_protection
 block_pod_metadata_access
+setup_tailscale
 install_k3s
 setup_flannel_fdb_fix
 bootstrap_argocd

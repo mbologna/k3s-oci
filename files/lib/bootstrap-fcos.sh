@@ -80,8 +80,8 @@ TOOLEOF
 }
 
 # Phase 1: the first hop toward the cluster's release, and on top of it what k3s
-# needs and the image lacks, in one deployment. FCOS has curl, jq, tar,
-# iscsi-initiator-utils and nfs-utils.
+# (and Tailscale) need and the image lacks, in one deployment. FCOS has curl, jq,
+# tar, iscsi-initiator-utils and nfs-utils.
 # k3s-selinux comes from Rancher's repository for CoreOS, the one the k3s installer
 # would add; installed by the installer itself it would land in a deployment of its
 # own and make the installer skip starting k3s until a reboot.
@@ -95,11 +95,19 @@ gpgcheck=1
 repo_gpgcheck=0
 gpgkey=https://rpm.rancher.io/public.key
 EOF
+  # enable_tailscale: Tailscale's package from its repository, layered like
+  # k3s-selinux (Tailscale's instructions for Fedora CoreOS). A rebase keeps
+  # layered packages, so each fcos-os release brings the current one.
+  local packages=(k3s-selinux)
+  if [[ -n "${TAILSCALE_AUTH_KEY}" ]]; then
+    curl -fsSL --retry 5 -o /etc/yum.repos.d/tailscale.repo https://pkgs.tailscale.com/stable/fedora/tailscale.repo
+    packages+=(tailscale)
+  fi
   install_fcos_update_tool
   local rc=0
   /usr/local/sbin/k3s-oci-fcos-update --stage-only "$(cat "${FCOS_OS_VERSION_FILE}")" || rc=$?
   [[ ${rc} -eq 0 || ${rc} -eq 10 ]] || return "${rc}"
-  rpm-ostree install --idempotent --allow-inactive k3s-selinux
+  rpm-ostree install --idempotent --allow-inactive "${packages[@]}"
 }
 
 # The hops phase 1 could not take (one per boot): reboot until the node runs the

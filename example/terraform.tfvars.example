@@ -25,3 +25,9 @@ os_family           = "opensuse" # or fcos, flatcar; scripts/deploy.sh: OS_FAMIL
 # An OraclePublic-* point near the URL; OraclePublicExternal-* ones exceed the
 # free tier's 10 runs an hour.
 # uptime_vantage_point = "OraclePublic-us-phoenix-1"
+
+# Tailscale on every node: SSH and kubectl over the tailnet, without Bastion.
+# scripts/deploy.sh and replace-node.sh clear stale devices with
+# TAILSCALE_OAUTH_CLIENT_ID / TAILSCALE_OAUTH_CLIENT_SECRET in the environment.
+# tailscale_auth_key = "tskey-auth-..."
+# tailscale_tailnet  = "tail1234.ts.net"

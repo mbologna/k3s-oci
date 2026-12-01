@@ -25,7 +25,7 @@ locals {
         "node-ip"               = local.node_ips[name]
         "advertise-address"     = local.node_ips[name]
         "token"                 = random_password.k3s_token.result
-        "tls-san"               = [local.lb_ip, "127.0.0.1"]
+        "tls-san"               = concat([local.lb_ip, "127.0.0.1"], var.enable_tailscale ? distinct(concat(values(local.tailscale_names), values(local.tailscale_fqdns))) : [])
         "cluster-cidr"          = var.pod_cidr
         "service-cidr"          = var.service_cidr
         "disable"               = ["traefik", "servicelb", "local-storage"]
@@ -153,6 +153,8 @@ locals {
         fcos_stream          = var.fcos_stream
 
         block_pod_metadata_cidr = var.block_pod_metadata_access ? var.pod_cidr : ""
+        tailscale_auth_key      = var.enable_tailscale ? var.tailscale_auth_key : ""
+        tailscale_hostname      = local.tailscale_names[name]
       })],
       [for f in local.script_files : file("${path.module}/files/lib/${f}")],
     ))
@@ -244,6 +246,9 @@ locals {
   # minor) and flags /run/reboot-required, which kured reads.
   flatcar_k3s_minor = var.k3s_version == null ? "" : regex("^(v[0-9]+\\.[0-9]+)", var.k3s_version)[0]
   flatcar_sysext    = var.k3s_version == null ? "" : "k3s-${var.k3s_version}-arm64.raw"
+  # With enable_tailscale, Tailscale too, from the same bakery.
+  flatcar_tailscale        = var.os_family == "flatcar" && var.enable_tailscale
+  flatcar_tailscale_sysext = "tailscale-${var.tailscale_sysext_version}-arm64.raw"
 
   ignition_config = {
     for name, node in var.nodes : name => jsonencode({
@@ -281,6 +286,20 @@ locals {
               mode     = 420
               contents = { source = "https://extensions.flatcar.org/extensions/noop.conf" }
             },
+          ] : [],
+          local.flatcar_tailscale ? [
+            {
+              path     = "/opt/extensions/tailscale/${local.flatcar_tailscale_sysext}"
+              mode     = 420
+              contents = { source = "https://extensions.flatcar.org/extensions/${local.flatcar_tailscale_sysext}" }
+            },
+            {
+              path     = "/etc/sysupdate.tailscale.d/tailscale.conf"
+              mode     = 420
+              contents = { source = "https://extensions.flatcar.org/extensions/tailscale.conf" }
+            },
+          ] : [],
+          var.os_family == "flatcar" ? [
             {
               # update_engine downloads OS updates; kured reboots (bootstrap-flatcar.sh).
               path     = "/etc/flatcar/update.conf"
@@ -289,11 +308,18 @@ locals {
             },
           ] : [],
         )
-        links = var.os_family == "flatcar" ? [{
-          path   = "/etc/extensions/k3s.raw"
-          target = "/opt/extensions/k3s/${local.flatcar_sysext}"
-          hard   = false
-        }] : []
+        links = concat(
+          var.os_family == "flatcar" ? [{
+            path   = "/etc/extensions/k3s.raw"
+            target = "/opt/extensions/k3s/${local.flatcar_sysext}"
+            hard   = false
+          }] : [],
+          local.flatcar_tailscale ? [{
+            path   = "/etc/extensions/tailscale.raw"
+            target = "/opt/extensions/tailscale/${local.flatcar_tailscale_sysext}"
+            hard   = false
+          }] : [],
+        )
       }
       systemd = {
         units = concat(
@@ -306,16 +332,30 @@ locals {
             { name = "systemd-sysupdate.timer", enabled = true },
             {
               name = "systemd-sysupdate.service"
-              dropins = [{
-                name     = "k3s.conf"
-                contents = <<-EOT
-                  [Service]
-                  ExecStartPre=/usr/bin/sh -c "readlink --canonicalize /etc/extensions/k3s.raw > /tmp/k3s"
-                  ExecStartPre=/usr/lib/systemd/systemd-sysupdate -C k3s update
-                  ExecStartPost=/usr/bin/sh -c "readlink --canonicalize /etc/extensions/k3s.raw > /tmp/k3s-new"
-                  ExecStartPost=/usr/bin/sh -c "if ! cmp --silent /tmp/k3s /tmp/k3s-new; then touch /run/reboot-required; fi"
-                EOT
-              }]
+              dropins = concat(
+                [{
+                  name     = "k3s.conf"
+                  contents = <<-EOT
+                    [Service]
+                    ExecStartPre=/usr/bin/sh -c "readlink --canonicalize /etc/extensions/k3s.raw > /tmp/k3s"
+                    ExecStartPre=/usr/lib/systemd/systemd-sysupdate -C k3s update
+                    ExecStartPost=/usr/bin/sh -c "readlink --canonicalize /etc/extensions/k3s.raw > /tmp/k3s-new"
+                    ExecStartPost=/usr/bin/sh -c "if ! cmp --silent /tmp/k3s /tmp/k3s-new; then touch /run/reboot-required; fi"
+                  EOT
+                }],
+                local.flatcar_tailscale ? [{
+                  # The Tailscale sysext follows every release; the new one is
+                  # merged at the next reboot, which kured schedules.
+                  name     = "tailscale.conf"
+                  contents = <<-EOT
+                    [Service]
+                    ExecStartPre=/usr/bin/sh -c "readlink --canonicalize /etc/extensions/tailscale.raw > /tmp/tailscale"
+                    ExecStartPre=/usr/lib/systemd/systemd-sysupdate -C tailscale update
+                    ExecStartPost=/usr/bin/sh -c "readlink --canonicalize /etc/extensions/tailscale.raw > /tmp/tailscale-new"
+                    ExecStartPost=/usr/bin/sh -c "if ! cmp --silent /tmp/tailscale /tmp/tailscale-new; then touch /run/reboot-required; fi"
+                  EOT
+                }] : [],
+              )
             },
           ] : u if var.os_family == "flatcar"],
         )

@@ -233,6 +233,58 @@ EOF
   echo "==> Pods (${BLOCK_POD_METADATA_CIDR}) reach 169.254.169.254 for DNS only"
 }
 
+# -- Tailscale on the node -----------------------------------------------------
+# With enable_tailscale the OS bootstrap installed tailscaled (pkgs.tailscale.com
+# on opensuse and fcos, a sysext on flatcar). The node logs in once, as
+# <cluster>-<node>: its identity stays in /var/lib/tailscale, so reboots, OS
+# updates and later runs of this script never use the key again. It takes no
+# DNS from the tailnet (the VCN resolver stays the node's) and advertises no
+# routes. Who may reach the node is the tailnet policy's job. Non-fatal: the
+# cluster works without it, and Bastion stays the way in.
+
+setup_tailscale() {
+  [[ -n "${TAILSCALE_AUTH_KEY}" ]] || return 0
+  if ! command -v tailscale >/dev/null; then
+    echo "WARNING: Tailscale is not installed; the node stays off the tailnet."
+    return 0
+  fi
+  systemctl enable --now tailscaled.service
+  local state="" _
+  for _ in $(seq 1 30); do
+    state=$(tailscale status --json 2>/dev/null | sed -n 's/^ *"BackendState": *"\([A-Za-z]*\)".*/\1/p' | head -n 1)
+    [[ -n "${state}" && "${state}" != NoState ]] && break
+    sleep 2
+  done
+  case "${state}" in
+    NeedsLogin) ;;
+    "" | NoState)
+      echo "WARNING: tailscaled does not answer; the node stays off the tailnet."
+      return 0
+      ;;
+    *)
+      echo "==> Tailscale already logged in (${state}): the key is not used again"
+      return 0
+      ;;
+  esac
+  # From a root-only file, not the command line, where any user could read it.
+  local keyfile attempt=0
+  keyfile=$(mktemp)
+  printf '%s' "${TAILSCALE_AUTH_KEY}" > "${keyfile}"
+  until tailscale up --auth-key="file:${keyfile}" --hostname="${TAILSCALE_HOSTNAME}" \
+      --accept-dns=false --accept-routes=false --timeout=2m; do
+    attempt=$((attempt + 1))
+    if [[ ${attempt} -ge 5 ]]; then
+      rm -f "${keyfile}"
+      echo "WARNING: tailscale up failed 5 times; the node stays off the tailnet (Bastion still works)."
+      return 0
+    fi
+    echo "  tailscale up failed, retrying (${attempt}/5)"
+    sleep 15
+  done
+  rm -f "${keyfile}"
+  echo "==> Joined the tailnet as ${TAILSCALE_HOSTNAME}"
+}
+
 # -- journald ------------------------------------------------------------------
 # Cap the journal: logs share the boot volume with images and Longhorn replicas.
 

@@ -21,10 +21,13 @@ export ARGOCD_CHART_VERSION="${argocd_chart_version}"
 export FCOS_STREAM="${fcos_stream}"
 # The pod network kept away from the instance metadata service; empty: no rules.
 export BLOCK_POD_METADATA_CIDR="${block_pod_metadata_cidr}"
+# The node's tailnet name (enable_tailscale; with an empty key below, no Tailscale).
+export TAILSCALE_HOSTNAME="${tailscale_hostname}"
 
 # The k3s config drop-in, the bootstrap manifests and the cluster CAs, rendered by
-# Terraform. The config holds the cluster token and the database password, the
-# CA files their keys (SECURITY.md).
+# Terraform, and the Tailscale auth key. The config holds the cluster token and
+# the database password, the CA files their keys (SECURITY.md).
 K3S_CONFIG_B64="${k3s_config_b64}"
 MANIFESTS_B64="${manifests_b64}"
 CA_FILES="${ca_files}"
+TAILSCALE_AUTH_KEY="${tailscale_auth_key}"

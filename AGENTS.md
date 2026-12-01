@@ -43,8 +43,8 @@ checks.tf         free-allowance and user_data size checks
 output.tf         outputs
 files/            node script: node-vars.sh.tpl (the only Terraform template) + lib/*.sh
 gitops/           default App of Apps and opt-in templates
-scripts/          import-image, deploy, replace-node, tunnel, validate-gitops,
-                  check-bootstrap-chart-versions
+scripts/          import-image, deploy, replace-node, tailscale-forget, tunnel,
+                  validate-gitops, check-bootstrap-chart-versions
 tests/            offline render tests (tofu test, OCI provider mocked)
 example/          root module used by CI and as a starting point
 docs/             design.md, operations.md
