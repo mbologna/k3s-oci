@@ -4,7 +4,9 @@
 #      password Secret (owned by the Node) goes with it and, with datastore =
 #      "etcd", k3s removes its etcd member first (the managed-etcd-controller
 #      finalizer on the Node);
-#   2. import a fresh image of the module's os_family (scripts/import-image.sh);
+#   2. with enable_tailscale, delete the node's tailnet device, so the new node
+#      joins under the same name (scripts/tailscale-forget.sh);
+#      import a fresh image of the module's os_family (scripts/import-image.sh);
 #   3. tofu apply -replace the instance with that image;
 #   4. delete the image once the instance is RUNNING;
 #   5. wait until the new node is Ready. Longhorn rebuilds its replicas.
@@ -20,7 +22,8 @@
 # default module.k3s_oci), OS_FAMILY (default: the module's os_family),
 # KUBECONFIG_OUT (default ~/.kube/k3s-oci-<cluster>), DRAIN=false to skip the
 # drain, DRAIN_TIMEOUT (default 10m), KEEP_IMAGE=true to keep the image, plus
-# what import-image.sh reads (FCOS_STREAM, FLATCAR_CHANNEL).
+# what import-image.sh reads (FCOS_STREAM, FLATCAR_CHANNEL) and, with
+# enable_tailscale, the Tailscale credentials tailscale-forget.sh reads.
 # The Kubernetes API is reached through scripts/tunnel.sh up (opened here).
 # Requires: tofu, oci CLI, kubectl, qemu-img, curl, python3, ssh (xz for fcos).
 set -euo pipefail
@@ -107,6 +110,13 @@ else
 fi
 
 # ── 2-4. new instance from a fresh image ──────────────────────────────────────
+# The new node joins the tailnet under the old one's name, which k3s's
+# certificate carries, only once the old device is gone (online or not: the
+# instance is going). Should the replacement fail, the old node stays off the
+# tailnet until someone logs it in again (Bastion still reaches it).
+TS_NAME=$( (tf output -json tailscale_device_names 2>/dev/null || echo null) | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d or {}).get(sys.argv[1], ""))' "$NODE")
+[[ -z "$TS_NAME" ]] || "$SCRIPT_DIR/tailscale-forget.sh" "$TS_NAME"
+
 IMAGE_ID=$("$SCRIPT_DIR/import-image.sh" --os "$OS_FAMILY")
 log "image $IMAGE_ID"
 APPLY_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)

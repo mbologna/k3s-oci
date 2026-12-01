@@ -26,9 +26,51 @@ scripts/tunnel.sh ssh server-0            # break-glass shell (needs ssh_public_
 scripts/tunnel.sh down
 ```
 
-Sessions last up to three hours (`SESSION_TTL`). For day-to-day kubectl without Bastion, run the
-Tailscale operator (`gitops/tailscale-operator/`) with `apiServerProxyConfig`. The admin
-certificate lasts a year; any apply in its last 30 days renews it (`tofu output -raw kubeconfig`).
+Sessions last up to three hours (`SESSION_TTL`). For day-to-day kubectl without Bastion, put
+Tailscale on the nodes (below), or run the Tailscale operator (`gitops/tailscale-operator/`) with
+`apiServerProxyConfig`. The admin certificate lasts a year; any apply in its last 30 days renews
+it (`tofu output -raw kubeconfig`).
+
+### SSH and kubectl over Tailscale
+
+With `enable_tailscale = true` and `tailscale_auth_key`, every node runs Tailscale on the host,
+independent of Kubernetes, and joins the tailnet as `<cluster>-<node>`. It is installed the
+way each OS expects it: Tailscale's package from pkgs.tailscale.com, layered with rpm-ostree on
+Fedora CoreOS and staged with transactional-update on openSUSE. On Flatcar it is the Tailscale
+system extension from the Flatcar sysext bakery (`tailscale_sysext_version`). The nodes take
+no DNS settings and no routes from the tailnet, and advertise none. k3s's certificate carries
+the tailnet names (with `tailscale_tailnet`, the FQDNs too), and `deploy.sh` writes the
+`kubeconfig_tailnet` output, which points at the first node, next to the other kubeconfig:
+
+```bash
+export KUBECONFIG=~/.kube/k3s-oci-<cluster>-tailnet
+kubectl get nodes
+ssh core@<cluster>-server-0          # sles@ on opensuse; needs ssh_public_key
+```
+
+- **The key**: reusable, pre-authorized and tagged, so the nodes are tagged devices without key
+  expiry. A node uses it only for its first login. Its tailnet state lives in
+  `/var/lib/tailscale`, which reboots and OS updates keep. An expired key only stops new or
+  replaced nodes from joining: mint a new one and `tofu apply` before replacing a node. The key is
+  part of the node configuration, like the k3s token (SECURITY.md).
+- **Who can reach what** is up to the tailnet policy for the key's tag. The Kubernetes API still
+  requires a client certificate and SSH a key, but the policy decides who gets to try.
+- **A replaced or rebuilt node** gets its name only once the old device is gone. Otherwise it
+  joins as `<name>-1`, which neither the certificate nor `kubeconfig_tailnet` carries.
+  `replace-node.sh` deletes the old device before it recreates the instance. Before the nodes
+  boot, `deploy.sh` deletes offline devices under the nodes' names (a rebuild's leftovers).
+  Both go through `scripts/tailscale-forget.sh`, which needs an OAuth client with the
+  `devices:core` scope in `TAILSCALE_OAUTH_CLIENT_ID` / `TAILSCALE_OAUTH_CLIENT_SECRET` (or
+  `TAILSCALE_API_KEY`; a value may be `file:<path>`, as for the Tailscale Terraform provider).
+  Without them it prints the devices to delete by hand and carries on. The scripts read your root
+  module's outputs, so re-export `tailscale_device_names` and `kubeconfig_tailnet` as
+  `example/main.tf` does.
+- **Updates**: Fedora CoreOS keeps layered packages across rebases, so every fcos-os release
+  brings the current Tailscale. openSUSE's Tuesday-Thursday patch run also updates packages from
+  Tailscale's repository (zypper patch doesn't see them). On Flatcar, systemd-sysupdate stages new
+  extension releases and kured reboots into them.
+- **Turning it on for a running cluster** only reaches new nodes (the instances ignore
+  user_data changes): `tofu apply`, then replace the nodes one at a time.
 
 ## Upgrades
 
@@ -75,8 +117,10 @@ It keeps the node's name and fixed IP:
 3. Deletes the image once the instance runs, and waits until the node is Ready again. Longhorn
    rebuilds the node's replicas.
 
-It reads `TF_DIR`, `MODULE` (the module's address in `TF_DIR`, default `module.k3s_oci`) and
-`KUBECONFIG_OUT` like `deploy.sh`, and opens the tunnel itself. With `datastore = "mysql"` any
+With `enable_tailscale` it also deletes the node's tailnet device first, so the new node joins
+under the same name (`scripts/tailscale-forget.sh`, above). It reads `TF_DIR`, `MODULE` (the
+module's address in `TF_DIR`, default `module.k3s_oci`) and `KUBECONFIG_OUT` like `deploy.sh`,
+and opens the tunnel itself. With `datastore = "mysql"` any
 server can be replaced. With etcd the first node (`tofu output first_node`) can't: its config
 starts a new etcd cluster instead of joining the others. Replacing the only etcd server is a
 restore (see Backups).

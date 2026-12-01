@@ -15,7 +15,7 @@ Its sibling [talos-oci](https://github.com/mbologna/talos-oci) builds the same o
 | Datastore | MySQL HeatWave (MySQL.Free) through kine: etcd's fsync load off the boot volumes, any server replaceable on its own. `datastore = "etcd"` for embedded etcd on 1 or 3 servers | The free MySQL HeatWave system |
 | Storage | 100 GB boot volumes, Longhorn with 2 replicas | 200 GB block storage |
 | Ingress | Public network load balancer → Traefik's NodePorts (30080/30443) on every node, client IP preserved | The free NLB |
-| API | Internal load balancer for the Kubernetes API (6443), reached through OCI Bastion; Terraform outputs an admin kubeconfig | The free 10 Mbps flexible LB, Bastion |
+| API | Internal load balancer for the Kubernetes API (6443), reached through OCI Bastion; Terraform outputs an admin kubeconfig. Optionally Tailscale on every node for SSH and kubectl over your tailnet (`enable_tailscale`) | The free 10 Mbps flexible LB, Bastion |
 | Backups | A versioned bucket for etcd snapshots and Longhorn backups; weekly boot-volume backups; Oracle's daily database backups | Object Storage, 2 of 5 volume backups |
 | Network | Private nodes behind NAT; Oracle services through a Service Gateway | NAT and service gateways |
 | Alerts (opt-in) | OCI Monitoring alarms (instance down, unhealthy NLB backends) and an APM synthetic uptime check | Monitoring, Notifications, APM free tier |
@@ -45,8 +45,9 @@ at it ([docs/operations.md](docs/operations.md#your-own-applications)).
 
 - The datastore is one MySQL.Free system: no HA (the free shape has none), restored from Oracle's
   daily backup. A database outage stops the Kubernetes API; running pods keep running.
-- The node configuration holds the k3s token, the cluster CA keys and the database password; it
-  is in instance metadata (or behind a pre-authenticated request). See [SECURITY.md](SECURITY.md).
+- The node configuration holds the k3s token, the cluster CA keys, the database password and
+  the Tailscale auth key, if set; it is in instance metadata (or behind a pre-authenticated
+  request). See [SECURITY.md](SECURITY.md).
 - It has been validated by rendering and CI only, not on a live tenancy yet (the author's free
   allowance runs talos-oci). Reports welcome.
 

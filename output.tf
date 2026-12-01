@@ -44,6 +44,17 @@ output "kubeconfig" {
   sensitive   = true
 }
 
+output "kubeconfig_tailnet" {
+  description = "Admin kubeconfig whose server is the first node's tailnet name, for kubectl without Bastion (null unless enable_tailscale). The name is the FQDN with tailscale_tailnet, else the short MagicDNS name."
+  value       = var.enable_tailscale ? local.kubeconfig_tailnet : null
+  sensitive   = true
+}
+
+output "tailscale_device_names" {
+  description = "Each node's tailnet hostname (<cluster_name>-<node>), which scripts/tailscale-forget.sh clears before a node is (re)created; null unless enable_tailscale (known at plan time, unlike a key minted in the same apply)."
+  value       = var.enable_tailscale ? local.tailscale_names : null
+}
+
 output "k3s_token" {
   description = "k3s cluster token (joins, and decrypts the datastore's Secrets on a restore)."
   value       = random_password.k3s_token.result

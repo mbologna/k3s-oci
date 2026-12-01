@@ -56,6 +56,7 @@ Minimal, which the earlier design ran, are not offered: they are mutable and pat
 | Storage | Longhorn, 2 replicas | Backup target: the module's bucket, with your bucket-scoped key |
 | Reboots | kured with the security / routine sentinels | Fedora CoreOS: the fcos-os Plan instead |
 | NetworkPolicy | k3s's built-in controller, default-deny namespaces in `gitops/network-policies/` | Pods are kept away from the metadata service, also by policy routing (Network) |
+| Node access | OCI Bastion port forwards (`scripts/tunnel.sh`); optionally Tailscale on every node (`enable_tailscale`) | Tailscale runs on the host, independent of Kubernetes: SSH and kubectl keep working when the cluster doesn't |
 | Monitoring | OCI alarms on `instance_status` and `UnhealthyBackendsPerNlb`; an APM REST monitor from one OraclePublic-* vantage point (`uptime_vantage_point`) | Outside the cluster, free: OraclePublicExternal-* points count several runs each and exceed the 10 an hour |
 
 ## Network

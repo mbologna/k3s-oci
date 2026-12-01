@@ -51,15 +51,18 @@ resource "tls_locally_signed_cert" "admin" {
 }
 
 locals {
-  # Through scripts/tunnel.sh: 127.0.0.1 is in every server's certificate.
-  kubeconfig = yamlencode({
+  # Through scripts/tunnel.sh: 127.0.0.1 is in every server's certificate. The
+  # tailnet variant (enable_tailscale) points at the first node's tailnet name.
+  kubeconfig         = local.kubeconfigs["https://127.0.0.1:6443"]
+  kubeconfig_tailnet = local.kubeconfigs["https://${local.tailscale_fqdns[local.first_node]}:6443"]
+  kubeconfigs = { for server in ["https://127.0.0.1:6443", "https://${local.tailscale_fqdns[local.first_node]}:6443"] : server => yamlencode({
     apiVersion      = "v1"
     kind            = "Config"
     current-context = var.cluster_name
     clusters = [{
       name = var.cluster_name
       cluster = {
-        server                     = "https://127.0.0.1:6443"
+        server                     = server
         certificate-authority-data = base64encode(tls_self_signed_cert.ca["server"].cert_pem)
       }
     }]
@@ -74,7 +77,7 @@ locals {
       name    = var.cluster_name
       context = { cluster = var.cluster_name, user = "${var.cluster_name}-admin" }
     }]
-  })
+  }) }
 
   # The CA files for /var/lib/rancher/k3s/server/tls/: "<name> <base64 PEM>" per
   # line, which the node script reads without anything beyond coreutils.

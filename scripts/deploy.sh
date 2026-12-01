@@ -3,17 +3,22 @@
 #   1. import the image of OS_FAMILY (scripts/import-image.sh) and record its OCID
 #      in $TF_DIR/k3s-image.auto.tfvars (later plans need a value; the instances
 #      ignore it once they exist);
-#   2. tofu apply; the nodes install k3s and the first one Argo CD on their own;
+#   2. tofu apply (with enable_tailscale, after deleting offline tailnet devices
+#      under the nodes' names, a rebuild's leftovers: scripts/tailscale-forget.sh);
+#      the nodes install k3s and the first one Argo CD on their own;
 #   3. delete the custom image once every node is RUNNING (instances keep their
 #      boot volumes);
 #   4. open the Bastion port forward (scripts/tunnel.sh up), write the kubeconfig
-#      output to $KUBECONFIG_OUT and wait until every server is Ready.
+#      output to $KUBECONFIG_OUT (and kubeconfig_tailnet to $KUBECONFIG_OUT-tailnet
+#      with enable_tailscale) and wait until every server is Ready.
 #
 #   OS_FAMILY=opensuse TF_DIR=example scripts/deploy.sh
 #
 # Env: OS_FAMILY (must match the root module's os_family; default opensuse),
 # TF_DIR (default ../example), KUBECONFIG_OUT (default ~/.kube/k3s-oci-<cluster>),
-# KEEP_IMAGE=true to keep the image. The tofu backend and variables come from TF_DIR.
+# KEEP_IMAGE=true to keep the image; with enable_tailscale, the Tailscale
+# credentials scripts/tailscale-forget.sh reads. The tofu backend and variables
+# come from TF_DIR.
 # Requires: tofu, oci CLI, kubectl, qemu-img, curl, python3, ssh (xz for fcos).
 set -euo pipefail
 
@@ -37,7 +42,18 @@ log "image $IMAGE_ID"
 
 # ── 2. apply ──────────────────────────────────────────────────────────────────
 tf init -input=false >/dev/null
-tf apply -input=false -auto-approve
+PLAN_DIR=$(mktemp -d)
+chmod 700 "$PLAN_DIR"
+trap 'rm -rf "$PLAN_DIR"' EXIT
+tf plan -input=false -out="$PLAN_DIR/plan" >/dev/null
+# With enable_tailscale, a previous cluster of the same name (a rebuild) left
+# offline devices under the nodes' names, which would push the new nodes to
+# <name>-1: clear them before the nodes boot. The names come from the plan (the
+# state may be empty); only that output is read from it.
+TS_NAMES=$(tf show -json "$PLAN_DIR/plan" | python3 -c 'import json,sys; v=json.load(sys.stdin).get("planned_values",{}).get("outputs",{}).get("tailscale_device_names",{}).get("value"); print(" ".join(sorted((v or {}).values())))')
+# shellcheck disable=SC2086 # one word per hostname
+[[ -z "$TS_NAMES" ]] || "$SCRIPT_DIR/tailscale-forget.sh" --offline-only $TS_NAMES
+tf apply -input=false "$PLAN_DIR/plan"
 [[ "$(tf output -raw os_family)" == "$OS_FAMILY" ]] || die "OS_FAMILY=$OS_FAMILY, but the module's os_family is $(tf output -raw os_family)"
 
 # ── 3. delete the image ───────────────────────────────────────────────────────
@@ -57,6 +73,11 @@ fi
 KUBECONFIG_OUT="${KUBECONFIG_OUT:-$HOME/.kube/k3s-oci-$(tf output -raw cluster_name)}"
 mkdir -p "$(dirname "$KUBECONFIG_OUT")"
 (umask 077 && tf output -raw kubeconfig > "$KUBECONFIG_OUT")
+# With enable_tailscale, a second kubeconfig reaches the first node over the tailnet.
+if tf output -json kubeconfig_tailnet | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin) is None)'; then
+  (umask 077 && tf output -raw kubeconfig_tailnet > "$KUBECONFIG_OUT-tailnet")
+  log "tailnet kubeconfig: $KUBECONFIG_OUT-tailnet"
+fi
 "$SCRIPT_DIR/tunnel.sh" up
 export KUBECONFIG="$KUBECONFIG_OUT"
 

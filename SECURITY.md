@@ -30,9 +30,9 @@ Traefik, the OCI provider), which belong upstream.
 ## Known security trade-offs
 
 - **Secrets in the node configuration.** Each node's script holds the k3s token, the server and
-  client CA keys (`ca.tf`), the database password and, if set, the GitOps token. On opensuse it
-  is the instance's user_data; on fcos and flatcar the user_data holds a pre-authenticated URL to
-  it in the backups bucket. Anyone who can read the instance's metadata (OCI IAM `read
+  client CA keys (`ca.tf`), the database password and, if set, the GitOps token and the Tailscale
+  auth key. On opensuse it is the instance's user_data; on fcos and flatcar the user_data holds a
+  pre-authenticated URL to it in the backups bucket. Anyone who can read the instance's metadata (OCI IAM `read
   instances`, or a process that reaches `169.254.169.254:80` on a node) can read it. Restrict
   instance read access in IAM. Pods are kept away from the metadata service twice: a
   policy-routing rule on every node (`block_pod_metadata_access`, default on) rejects traffic
@@ -48,3 +48,8 @@ Traefik, the OCI provider), which belong upstream.
   client CA.
 - **The database is reachable from every node** on 3306, as the k3s user that owns the cluster
   state.
+- **Tailscale on the nodes** (`enable_tailscale`) puts SSH and the Kubernetes API of every node on
+  the tailnet. The tailnet policy for the key's tag decides who reaches them; both still need
+  their own credentials. The auth key is reusable: anyone who reads it from a node's
+  configuration can add devices with that tag until it expires or is revoked. Give the tag only
+  the access the nodes need, and keep the key's expiry short (it only matters for new nodes).

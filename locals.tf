@@ -13,6 +13,11 @@ locals {
 
   os_user = { opensuse = "sles", fcos = "core", flatcar = "core" }[var.os_family]
 
+  # Each node's name on the tailnet (enable_tailscale), and so the names k3s's
+  # certificate must carry for kubectl to use them.
+  tailscale_names = { for name in keys(var.nodes) : name => "${var.cluster_name}-${name}" }
+  tailscale_fqdns = { for name, short in local.tailscale_names : name => var.tailscale_tailnet == null ? short : "${short}.${var.tailscale_tailnet}" }
+
   # Ignition-based OSes fetch the node script through a pre-authenticated
   # request; cloud-init (opensuse) gets it in user_data.
   uses_ignition = contains(["fcos", "flatcar"], var.os_family)

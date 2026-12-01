@@ -35,6 +35,7 @@ jobs:
         scripts/import-image.sh
         scripts/deploy.sh
         scripts/replace-node.sh
+        scripts/tailscale-forget.sh
         scripts/tunnel.sh
         scripts/validate-gitops.sh
         scripts/check-bootstrap-chart-versions.sh

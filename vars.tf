@@ -388,6 +388,54 @@ variable "uptime_vantage_point" {
   }
 }
 
+# ── Tailscale on the nodes ────────────────────────────────────────────────────
+
+variable "enable_tailscale" {
+  type        = bool
+  description = "Run Tailscale on every node (the host, not the Kubernetes operator of gitops/tailscale-operator/): each joins the tailnet as <cluster_name>-<node> with tailscale_auth_key, so SSH and kubectl reach it without Bastion. A switch of its own, known at plan time even when the root module mints the key in the same apply. New nodes only."
+  default     = false
+
+  validation {
+    condition     = var.enable_tailscale == (var.tailscale_auth_key != null)
+    error_message = "enable_tailscale and tailscale_auth_key go together: set both, or neither."
+  }
+}
+
+variable "tailscale_auth_key" {
+  type        = string
+  description = "Tailscale auth key for enable_tailscale: reusable, pre-authorized and tagged, so the nodes are tagged devices without key expiry. A node logs in with it once and keeps its identity in /var/lib/tailscale across reboots and upgrades, so an expired key only stops new nodes from joining. Part of the node configuration (see SECURITY.md)."
+  default     = null
+  sensitive   = true
+
+  validation {
+    condition     = var.tailscale_auth_key == null || startswith(coalesce(var.tailscale_auth_key, "-"), "tskey-")
+    error_message = "tailscale_auth_key must be a Tailscale auth key (tskey-...)."
+  }
+}
+
+variable "tailscale_tailnet" {
+  type        = string
+  description = "The tailnet's MagicDNS domain (e.g. tail1234.ts.net). With enable_tailscale, each node's tailnet FQDN joins its short tailnet name in k3s's certificate, and kubeconfig_tailnet uses the first node's FQDN."
+  default     = null
+
+  validation {
+    condition     = var.tailscale_tailnet == null || can(regex("^[a-z0-9-]+(\\.[a-z0-9-]+)+$", coalesce(var.tailscale_tailnet, "-")))
+    error_message = "tailscale_tailnet must be a DNS domain like tail1234.ts.net."
+  }
+}
+
+variable "tailscale_sysext_version" {
+  type        = string
+  description = "os_family = flatcar with enable_tailscale: the Tailscale system extension new nodes start with, from the Flatcar sysext bakery (which builds every Tailscale release); systemd-sysupdate patches it from there. The other OSes install Tailscale's package from pkgs.tailscale.com."
+  # renovate: datasource=github-releases depName=tailscale/tailscale
+  default = "v1.104.7"
+
+  validation {
+    condition     = can(regex("^v[0-9]+\\.[0-9]+\\.[0-9]+$", var.tailscale_sysext_version))
+    error_message = "tailscale_sysext_version must look like v1.104.7."
+  }
+}
+
 # ── Always Free guardrails ────────────────────────────────────────────────────
 
 variable "a1_free_ocpus" {

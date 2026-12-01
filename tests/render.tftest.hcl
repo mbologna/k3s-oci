@@ -190,3 +190,87 @@ run "uptime_vantage_point_rejects_external" {
 
   expect_failures = [var.uptime_vantage_point]
 }
+
+run "tailscale_opensuse" {
+  command = apply
+
+  variables {
+    enable_tailscale   = true
+    tailscale_auth_key = "tskey-auth-mock"
+    tailscale_tailnet  = "tail1234.ts.net"
+  }
+
+  assert {
+    condition     = alltrue([for ud in local.user_data : length(ud) < 32000])
+    error_message = "opensuse user_data with Tailscale is over 32,000 bytes."
+  }
+  assert {
+    condition     = strcontains(local.node_script["server-1"], "export TAILSCALE_HOSTNAME=\"k3s-oci-server-1\"") && strcontains(local.node_script["server-1"], "TAILSCALE_AUTH_KEY=\"tskey-auth-mock\"")
+    error_message = "the node script lacks the Tailscale hostname or key."
+  }
+  assert {
+    condition     = contains(local.k3s_config["server-0"]["tls-san"], "k3s-oci-server-1") && contains(local.k3s_config["server-0"]["tls-san"], "k3s-oci-server-1.tail1234.ts.net")
+    error_message = "k3s's certificate does not carry the nodes' tailnet names."
+  }
+  assert {
+    condition     = output.tailscale_device_names == { server-0 = "k3s-oci-server-0", server-1 = "k3s-oci-server-1" }
+    error_message = "tailscale_device_names does not list the nodes' tailnet hostnames."
+  }
+  assert {
+    condition     = yamldecode(nonsensitive(output.kubeconfig_tailnet)).clusters[0].cluster.server == "https://k3s-oci-server-0.tail1234.ts.net:6443"
+    error_message = "kubeconfig_tailnet does not point at the first node's tailnet name."
+  }
+}
+
+run "tailscale_flatcar" {
+  command = apply
+
+  variables {
+    os_family          = "flatcar"
+    enable_tailscale   = true
+    tailscale_auth_key = "tskey-auth-mock"
+  }
+
+  assert {
+    condition     = contains([for f in jsondecode(base64decode(local.user_data["server-0"])).storage.files : f.path], "/opt/extensions/tailscale/tailscale-${var.tailscale_sysext_version}-arm64.raw")
+    error_message = "flatcar Ignition lacks the Tailscale system extension."
+  }
+  assert {
+    condition     = contains([for l in jsondecode(base64decode(local.user_data["server-0"])).storage.links : l.path], "/etc/extensions/tailscale.raw")
+    error_message = "flatcar Ignition does not enable the Tailscale system extension."
+  }
+}
+
+run "tailscale_off" {
+  command = apply
+
+  assert {
+    condition     = output.tailscale_device_names == null && output.kubeconfig_tailnet == null
+    error_message = "without enable_tailscale the Tailscale outputs are not null."
+  }
+  assert {
+    condition     = strcontains(local.node_script["server-0"], "TAILSCALE_AUTH_KEY=\"\"") && length(local.k3s_config["server-0"]["tls-san"]) == 2
+    error_message = "without enable_tailscale the node script still sets up Tailscale."
+  }
+}
+
+run "tailscale_key_needs_switch" {
+  command = plan
+
+  variables {
+    tailscale_auth_key = "tskey-auth-mock"
+  }
+
+  expect_failures = [var.enable_tailscale]
+}
+
+run "tailscale_key_format" {
+  command = plan
+
+  variables {
+    enable_tailscale   = true
+    tailscale_auth_key = "not-a-key"
+  }
+
+  expect_failures = [var.tailscale_auth_key]
+}

@@ -29,6 +29,10 @@ module "k3s_oci" {
   uptime_urls         = var.uptime_urls
 
   uptime_vantage_point = var.uptime_vantage_point
+
+  enable_tailscale   = nonsensitive(var.tailscale_auth_key != null)
+  tailscale_auth_key = var.tailscale_auth_key
+  tailscale_tailnet  = var.tailscale_tailnet
 }
 
 variable "region" {
@@ -105,6 +109,19 @@ variable "uptime_vantage_point" {
   default     = null
 }
 
+variable "tailscale_auth_key" {
+  type        = string
+  description = "Tailscale auth key (reusable, pre-authorized, tagged): every node joins the tailnet. null: no Tailscale on the nodes."
+  default     = null
+  sensitive   = true
+}
+
+variable "tailscale_tailnet" {
+  type        = string
+  description = "The tailnet's MagicDNS domain (e.g. tail1234.ts.net), for the nodes' FQDNs."
+  default     = null
+}
+
 output "cluster_name" {
   value = module.k3s_oci.cluster_name
 }
@@ -116,6 +133,16 @@ output "os_family" {
 output "kubeconfig" {
   value     = module.k3s_oci.kubeconfig
   sensitive = true
+}
+
+output "kubeconfig_tailnet" {
+  value     = module.k3s_oci.kubeconfig_tailnet
+  sensitive = true
+}
+
+# Read by scripts/deploy.sh and scripts/replace-node.sh (tailscale-forget.sh).
+output "tailscale_device_names" {
+  value = module.k3s_oci.tailscale_device_names
 }
 
 output "node_private_ips" {
