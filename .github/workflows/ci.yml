@@ -34,6 +34,7 @@ jobs:
         files/lib/k3s.sh
         scripts/import-image.sh
         scripts/deploy.sh
+        scripts/replace-node.sh
         scripts/tunnel.sh
         scripts/validate-gitops.sh
         scripts/check-bootstrap-chart-versions.sh
