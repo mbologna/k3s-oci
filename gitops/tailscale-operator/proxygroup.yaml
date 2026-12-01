@@ -29,6 +29,8 @@ metadata:
 spec:
   statefulSet:
     pod:
+      # Ahead of priority-0 pods when a node is down and the other must hold everything (gitops/priority-classes).
+      priorityClassName: platform-critical
       affinity:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -61,6 +63,8 @@ metadata:
 spec:
   statefulSet:
     pod:
+      # Ahead of priority-0 pods when a node is down and the other must hold everything (gitops/priority-classes).
+      priorityClassName: platform-critical
       affinity:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
