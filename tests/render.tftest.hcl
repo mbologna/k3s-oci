@@ -274,3 +274,34 @@ run "tailscale_key_format" {
 
   expect_failures = [var.tailscale_auth_key]
 }
+
+# ssh_public_key and k3s_version may both be null (no break-glass key; follow
+# k3s_channel). coalesce() rejects null-or-empty arguments, so the module once
+# failed to plan with the default ssh_public_key.
+run "opensuse_no_ssh_key_no_pinned_k3s" {
+  command = apply
+
+  variables {
+    ssh_public_key = null
+    k3s_version    = null
+  }
+
+  assert {
+    condition     = strcontains(local.node_script["server-0"], "export SSH_PUBLIC_KEY=\"\"")
+    error_message = "a null ssh_public_key should render as an empty key."
+  }
+}
+
+run "fcos_no_ssh_key" {
+  command = apply
+
+  variables {
+    os_family      = "fcos"
+    ssh_public_key = null
+  }
+
+  assert {
+    condition     = length(try(jsondecode(base64decode(local.user_data["server-0"])).passwd.users, [])) == 0
+    error_message = "a null ssh_public_key should add no SSH user to the Ignition config."
+  }
+}
