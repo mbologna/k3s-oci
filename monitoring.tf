@@ -80,6 +80,18 @@ data "oci_apm_synthetics_public_vantage_points" "this" {
   apm_domain_id = oci_apm_apm_domain.this[0].id
 }
 
+# OraclePublicExternal-* points (run by a third party) count several
+# executions per run, so the free tier's 10 an hour reject a monitor every
+# 10 minutes on them; OCI may list one first.
+locals {
+  uptime_vantage_points = try(data.oci_apm_synthetics_public_vantage_points.this[0].public_vantage_point_collection[0].items, [])
+  uptime_vantage_point = try(coalesce(
+    var.uptime_vantage_point,
+    try([for p in local.uptime_vantage_points : p.name if !startswith(p.name, "OraclePublicExternal-")][0], null),
+    try(local.uptime_vantage_points[0].name, null),
+  ), null)
+}
+
 resource "oci_apm_synthetics_monitor" "uptime" {
   for_each = length(oci_apm_apm_domain.this) > 0 ? toset(var.uptime_urls) : toset([])
 
@@ -93,7 +105,7 @@ resource "oci_apm_synthetics_monitor" "uptime" {
   freeform_tags              = local.common_tags
 
   vantage_points {
-    name = data.oci_apm_synthetics_public_vantage_points.this[0].public_vantage_point_collection[0].items[0].name
+    name = local.uptime_vantage_point
   }
 
   configuration {

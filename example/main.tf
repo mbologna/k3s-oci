@@ -27,6 +27,8 @@ module "k3s_oci" {
   gitops_repo_url     = var.gitops_repo_url
   alert_email         = var.alert_email
   uptime_urls         = var.uptime_urls
+
+  uptime_vantage_point = var.uptime_vantage_point
 }
 
 variable "region" {
@@ -95,6 +97,12 @@ variable "uptime_urls" {
   type        = list(string)
   description = "One HTTPS URL for the APM synthetic uptime check."
   default     = []
+}
+
+variable "uptime_vantage_point" {
+  type        = string
+  description = "APM vantage point of the uptime check (an OraclePublic-* one; null picks one)."
+  default     = null
 }
 
 output "cluster_name" {

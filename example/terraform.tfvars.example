@@ -22,3 +22,6 @@ os_family           = "opensuse" # or fcos, flatcar; scripts/deploy.sh: OS_FAMIL
 # OCI Monitoring alarms and one APM uptime check (free tier).
 # alert_email = "you@example.com"
 # uptime_urls = ["https://app.example.com/healthz"]
+# An OraclePublic-* point near the URL; OraclePublicExternal-* ones exceed the
+# free tier's 10 runs an hour.
+# uptime_vantage_point = "OraclePublic-us-phoenix-1"
