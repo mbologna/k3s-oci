@@ -55,7 +55,7 @@ Minimal, which the earlier design ran, are not offered: they are mutable and pat
 | Ingress | Traefik DaemonSet on NodePorts 30080/30443 | The free NLB preserves client IPs (`externalTrafficPolicy: Local`) |
 | Storage | Longhorn, 2 replicas | Backup target: the module's bucket, with your bucket-scoped key |
 | Reboots | kured with the security / routine sentinels | Fedora CoreOS: the fcos-os Plan instead |
-| NetworkPolicy | k3s's built-in controller, default-deny namespaces in `gitops/network-policies/` | Pods are kept away from the metadata service |
+| NetworkPolicy | k3s's built-in controller, default-deny namespaces in `gitops/network-policies/` | Pods are kept away from the metadata service, also by policy routing (Network) |
 | Monitoring | OCI alarms on `instance_status` and `UnhealthyBackendsPerNlb`; an APM REST monitor from one OraclePublic-* vantage point (`uptime_vantage_point`) | Outside the cluster, free: OraclePublicExternal-* points count several runs each and exceed the 10 an hour |
 
 ## Network
@@ -69,3 +69,10 @@ Minimal, which the earlier design ran, are not offered: they are mutable and pat
 - Pods use 10.42.0.0/16 and services 10.43.0.0/16; keep the VCN outside both.
 - The instance metadata service (`169.254.169.254`) is also the VCN's DNS resolver: block port
   80 from pods, never 53.
+- It hands out the node's instance-principal identity and the node script. k3s's policy
+  controller filters a pod only once it has seen the pod's IP, a moment after the pod starts, so
+  every node also rejects traffic from `pod_cidr` to it in policy routing, which sees the pod's
+  own address before flannel masquerades it (`block_pod_metadata_access`, default on): `ip rule`
+  priorities 1000-1001 send DNS on, 1002 `prohibit`s the rest. A unit applies them at every boot
+  before k3s, which requires it. On Flatcar, systemd-networkd is told to leave rules it did not
+  create alone (`ManageForeignRoutingPolicyRules=no`).

@@ -57,6 +57,10 @@ run "opensuse_mysql" {
     error_message = "the opensuse script lacks its bootstrap."
   }
   assert {
+    condition     = strcontains(local.node_script["server-0"], "export BLOCK_POD_METADATA_CIDR=\"10.42.0.0/16\"")
+    error_message = "the node script does not keep the pod network away from the metadata service."
+  }
+  assert {
     condition     = yamldecode(base64decode(regex("K3S_CONFIG_B64=\"([^\"]+)\"", local.node_script["server-1"])[0]))["datastore-endpoint"] == "mysql://k3s:${random_password.mysql_admin[0].result}@tcp(10.0.1.20:3306)/k3s"
     error_message = "the k3s config does not point kine at the database."
   }
@@ -135,6 +139,19 @@ run "etcd_three_servers" {
   assert {
     condition     = !contains(keys(local.k3s_config["server-1"]), "datastore-endpoint")
     error_message = "etcd mode still points at a database."
+  }
+}
+
+run "pod_metadata_access_allowed" {
+  command = apply
+
+  variables {
+    block_pod_metadata_access = false
+  }
+
+  assert {
+    condition     = strcontains(local.node_script["server-0"], "export BLOCK_POD_METADATA_CIDR=\"\"")
+    error_message = "block_pod_metadata_access = false still blocks the metadata service."
   }
 }
 

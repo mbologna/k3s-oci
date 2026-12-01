@@ -167,6 +167,72 @@ EOF
   systemctl enable --now flannel-fdb-fix.timer
 }
 
+# -- pods and the instance metadata service ------------------------------------
+# 169.254.169.254 hands out the node's instance-principal identity and the
+# user_data (the node script, with the k3s token and the CA keys). The
+# NetworkPolicies in gitops/network-policies/ deny pods port 80 there, but
+# k3s's policy controller only filters a pod once it has seen the pod's IP,
+# a moment after the pod starts. Policy routing sees a pod's own address
+# before flannel masquerades it, from the first packet: the rules here reject
+# everything from the pod network to that address except DNS, since it is
+# also the VCN resolver CoreDNS forwards to. The node itself and host-network
+# pods use the node's address and are unaffected. A unit applies the rules at
+# every boot before k3s starts (k3s requires it); priorities 1000-1002 come
+# before the rules of the OS and of Tailscale (5210 on).
+
+block_pod_metadata_access() {
+  [[ -n "${BLOCK_POD_METADATA_CIDR}" ]] || return 0
+  mkdir -p /var/lib/k3s-oci/bin
+  cat >/var/lib/k3s-oci/bin/pod-metadata-block.sh <<EOF
+#!/bin/sh
+# Written by the k3s-oci node script: no pod traffic to the instance metadata
+# service but DNS. "stop" removes the rules.
+set -eu
+CIDR=${BLOCK_POD_METADATA_CIDR}
+IMDS=169.254.169.254/32
+for prio in 1000 1001 1002; do
+  while ip rule del priority "\$prio" 2>/dev/null; do :; done
+done
+[ "\${1:-}" = stop ] && exit 0
+ip rule add priority 1000 from "\$CIDR" to "\$IMDS" ipproto udp dport 53 lookup main
+ip rule add priority 1001 from "\$CIDR" to "\$IMDS" ipproto tcp dport 53 lookup main
+ip rule add priority 1002 from "\$CIDR" to "\$IMDS" prohibit
+EOF
+  chmod 0755 /var/lib/k3s-oci/bin/pod-metadata-block.sh
+
+  cat >/etc/systemd/system/k3s-oci-pod-metadata-block.service <<'EOF'
+[Unit]
+Description=Keep pods away from the instance metadata service (policy routing)
+After=network.target
+Before=k3s.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Through sh: SELinux does not let systemd execute a file labelled var_lib_t.
+ExecStart=/bin/sh /var/lib/k3s-oci/bin/pod-metadata-block.sh
+ExecStop=/bin/sh /var/lib/k3s-oci/bin/pod-metadata-block.sh stop
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=k3s.service
+EOF
+
+  # systemd-networkd (Flatcar) deletes routing rules it did not configure when
+  # it starts or reconfigures a link: keep its hands off them, as Cilium's docs
+  # ask. NetworkManager (opensuse, fcos) leaves foreign rules alone.
+  if systemctl is-enabled --quiet systemd-networkd.service 2>/dev/null; then
+    mkdir -p /etc/systemd/networkd.conf.d
+    printf '[Network]\nManageForeignRoutingPolicyRules=no\n' \
+      > /etc/systemd/networkd.conf.d/10-k3s-oci.conf
+    systemctl try-restart systemd-networkd.service
+  fi
+
+  systemctl daemon-reload
+  systemctl enable --now k3s-oci-pod-metadata-block.service
+  echo "==> Pods (${BLOCK_POD_METADATA_CIDR}) reach 169.254.169.254 for DNS only"
+}
+
 # -- journald ------------------------------------------------------------------
 # Cap the journal: logs share the boot volume with images and Longhorn replicas.
 

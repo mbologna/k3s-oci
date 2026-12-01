@@ -34,9 +34,13 @@ Traefik, the OCI provider), which belong upstream.
   is the instance's user_data; on fcos and flatcar the user_data holds a pre-authenticated URL to
   it in the backups bucket. Anyone who can read the instance's metadata (OCI IAM `read
   instances`, or a process that reaches `169.254.169.254:80` on a node) can read it. Restrict
-  instance read access in IAM; `gitops/network-policies/` keeps pods away from the metadata
-  service (DNS to `169.254.169.254:53`, the VCN resolver, stays open). If a URL leaks, delete
-  the pre-authenticated request; `tofu apply` creates a new one, which only new nodes use.
+  instance read access in IAM. Pods are kept away from the metadata service twice: a
+  policy-routing rule on every node (`block_pod_metadata_access`, default on) rejects traffic
+  from `pod_cidr` to `169.254.169.254` from a pod's first packet, and `gitops/network-policies/`
+  denies it once k3s's policy controller has seen the pod. Both leave DNS to
+  `169.254.169.254:53`, the VCN resolver, open. Host-network pods use the node's address and are
+  not covered: keep them to trusted workloads. If a URL leaks, delete the pre-authenticated
+  request; `tofu apply` creates a new one, which only new nodes use.
 - **The Terraform state holds every cluster secret** (token, CA keys, database password). Keep
   it in an encrypted, access-controlled backend of its own; never commit it.
 - **Admin kubeconfig.** The `kubeconfig` output is a `system:masters` client certificate valid
