@@ -151,6 +151,8 @@ locals {
         ca_files             = local.ca_files
         argocd_chart_version = var.gitops_repo_url != "" ? var.argocd_chart_version : ""
         fcos_stream          = var.fcos_stream
+
+        block_pod_metadata_cidr = var.block_pod_metadata_access ? var.pod_cidr : ""
       })],
       [for f in local.script_files : file("${path.module}/files/lib/${f}")],
     ))

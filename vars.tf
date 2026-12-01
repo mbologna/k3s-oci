@@ -316,6 +316,12 @@ variable "service_cidr" {
   }
 }
 
+variable "block_pod_metadata_access" {
+  type        = bool
+  description = "Reject traffic from pod_cidr to the instance metadata service (169.254.169.254), DNS excepted, with policy routing on every node, in place before k3s starts. The service hands out the node's instance-principal identity and the node script; the NetworkPolicies deny it too, but only once k3s has seen a new pod's IP. Applies to new nodes."
+  default     = true
+}
+
 variable "ingress_http_nodeport" {
   type        = number
   description = "NodePort of the ingress controller's HTTP entrypoint (the NLB forwards :80 here; gitops/apps/traefik.yaml uses it)."

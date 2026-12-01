@@ -31,8 +31,9 @@ resource "oci_core_instance" "node" {
   }
 
   # The node script holds the k3s token and, with datastore = "mysql", the
-  # database password: only principals that can read instance metadata see it,
-  # and gitops/network-policies keeps pods away from 169.254.169.254.
+  # database password: only principals that can read instance metadata see it.
+  # Pods are kept away from 169.254.169.254 by policy routing on the node
+  # (block_pod_metadata_access) and by gitops/network-policies.
   metadata = merge(
     { user_data = local.user_data[each.key] },
     # cloud-init on opensuse reads OCI's key metadata; Ignition takes the key

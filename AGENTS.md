@@ -56,6 +56,9 @@ docs/             design.md, operations.md
   concatenated by `nodes.tf` (`local.script_files`). The k3s config, the bootstrap manifests and
   the CA files are rendered in Terraform and passed in base64.
 - No python, no OCI CLI on the nodes: Flatcar and Fedora CoreOS have neither.
+- Pods must not reach the instance metadata service (it serves the node script): policy routing
+  (`block_pod_metadata_access()` in common.sh) and the NetworkPolicies both block it. Both keep
+  DNS to `169.254.169.254:53` open: it is the VCN resolver.
 - Every OS runs the script from `k3s-oci-bootstrap.service` until `two-phase-done.sh` marks it
   done; opensuse and fcos reboot once into staged packages (`two_phase_begin`).
 - Run `tofu test` after changing `nodes.tf`, `ca.tf` or `files/`; CI runs it.

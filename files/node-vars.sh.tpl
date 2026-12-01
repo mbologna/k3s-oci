@@ -19,6 +19,8 @@ export K3S_CHANNEL="${k3s_channel}"
 export K3S_VERSION="${k3s_version}"
 export ARGOCD_CHART_VERSION="${argocd_chart_version}"
 export FCOS_STREAM="${fcos_stream}"
+# The pod network kept away from the instance metadata service; empty: no rules.
+export BLOCK_POD_METADATA_CIDR="${block_pod_metadata_cidr}"
 
 # The k3s config drop-in, the bootstrap manifests and the cluster CAs, rendered by
 # Terraform. The config holds the cluster token and the database password, the
