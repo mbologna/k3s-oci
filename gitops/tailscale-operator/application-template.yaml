@@ -54,6 +54,8 @@ spec:
             hostname: my-k3s-k8s-operator
             defaultTags:
               - "tag:k8s"
+            # kubectl and tailnet Services depend on it: ahead of priority-0 pods when a node is down and the other must hold everything (gitops/priority-classes).
+            priorityClassName: platform-critical
             # The chart reads resources and affinity under operatorConfig (an
             # operatorDeployment key is not a chart value: the operator ran
             # with no requests or limits).
@@ -64,6 +66,10 @@ spec:
               limits:
                 cpu: 200m
                 memory: 128Mi
+          # Proxies of Services and Ingresses without a proxy-class annotation get
+          # the "default" ProxyClass (proxyclass.yaml): its priority.
+          proxyConfig:
+            defaultProxyClass: default
           # OAuth credentials come from the operator-oauth Secret (the
           # ExternalSecret in oauth-secret.yaml). Leave empty here.
           oauth:

@@ -8,6 +8,8 @@ metadata:
 spec:
   statefulSet:
     pod:
+      # Ahead of priority-0 pods when a node is down and the other must hold everything (gitops/priority-classes).
+      priorityClassName: platform-critical
       tailscaleContainer:
         env:
           # Ephemeral devices leave the tailnet when their pod is deleted, so a
@@ -21,3 +23,14 @@ spec:
           limits:
             cpu: 100m
             memory: 128Mi
+---
+# Every proxy without a ProxyClass (the operator's defaultProxyClass in
+# application-template.yaml): only the priority, ahead of priority-0 pods when a node is down and the other must hold everything (gitops/priority-classes).
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: default
+spec:
+  statefulSet:
+    pod:
+      priorityClassName: platform-critical
