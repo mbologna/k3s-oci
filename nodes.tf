@@ -143,9 +143,9 @@ locals {
         first_node           = name == local.first_node
         os_family            = var.os_family
         os_user              = local.os_user
-        ssh_public_key       = coalesce(var.ssh_public_key, "")
+        ssh_public_key       = var.ssh_public_key == null ? "" : var.ssh_public_key
         k3s_channel          = var.k3s_channel
-        k3s_version          = coalesce(var.k3s_version, "")
+        k3s_version          = var.k3s_version == null ? "" : var.k3s_version
         k3s_config_b64       = base64encode(yamlencode(local.k3s_config[name]))
         manifests_b64        = base64encode(local.bootstrap_manifests)
         ca_files             = local.ca_files
@@ -254,7 +254,7 @@ locals {
     for name, node in var.nodes : name => jsonencode({
       ignition = { version = "3.4.0" }
       passwd = {
-        users = [for key in [coalesce(var.ssh_public_key, "")] : { name = "core", sshAuthorizedKeys = [key] } if key != ""]
+        users = [for key in [var.ssh_public_key == null ? "" : var.ssh_public_key] : { name = "core", sshAuthorizedKeys = [key] } if key != ""]
       }
       storage = {
         directories = [{ path = "/var/lib/k3s-oci", mode = 448 }]
