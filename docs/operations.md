@@ -61,13 +61,28 @@ Secrets) and the cluster CAs.
 ## Replace a node
 
 ```bash
-OS_FAMILY=opensuse scripts/import-image.sh   # prints the image OCID
-tofu -chdir=example apply -var image_id=<ocid> -replace='module.k3s_oci.oci_core_instance.node["server-1"]'
-oci compute image delete --image-id <ocid> --force
+scripts/replace-node.sh server-1
 ```
 
-With `datastore = "mysql"` the new server joins on its own. With etcd, remove the old member
-first (`kubectl delete node`, then `k3s etcd-snapshot` and the etcd member list on a survivor).
+It keeps the node's name and fixed IP:
+
+1. Drains the node (if it is Ready; `DRAIN=false` skips it) and deletes its Node object. The
+   node's password Secret, which would refuse a new node under the same name, goes with it (the
+   Node owns it). With `datastore = "etcd"` it also removes the node's etcd member before the
+   object goes (the `managed-etcd-controller` finalizer); the script stops if the Node stays.
+2. Imports a fresh image of the module's `os_family` and runs `tofu apply -replace` on the
+   instance with it.
+3. Deletes the image once the instance runs, and waits until the node is Ready again. Longhorn
+   rebuilds the node's replicas.
+
+It reads `TF_DIR`, `MODULE` (the module's address in `TF_DIR`, default `module.k3s_oci`) and
+`KUBECONFIG_OUT` like `deploy.sh`, and opens the tunnel itself. With `datastore = "mysql"` any
+server can be replaced. With etcd the first node (`tofu output first_node`) can't: its config
+starts a new etcd cluster instead of joining the others. Replacing the only etcd server is a
+restore (see Backups).
+
+A replaced first node runs the Argo CD Helm install again with `argocd_chart_version`. Keep that
+equal to the version `gitops/apps/argocd.yaml` pins, as the variable asks.
 
 ## Your own applications
 
