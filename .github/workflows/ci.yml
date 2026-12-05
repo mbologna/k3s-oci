@@ -22,7 +22,7 @@ jobs:
   terraform:
     uses: mbologna/.github/.github/workflows/terraform-ci.yml@9f87ecddca50363e8e60d1c3f22edc1bfb10e762 # main
     with:
-      opentofu_version: "1.13.9"
+      opentofu_version: "1.13.10"
       enable_shellcheck: true
       shellcheck_files: >-
         files/lib/bootstrap-opensuse.sh
@@ -60,7 +60,7 @@ jobs:
       - name: Set up OpenTofu
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2
         with:
-          tofu_version: "1.13.9"
+          tofu_version: "v1.13.10"
           tofu_wrapper: false
 
       - name: tofu test
