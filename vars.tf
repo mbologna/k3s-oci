@@ -255,7 +255,7 @@ variable "fcos_os_version" {
   type        = string
   description = "os_family = fcos: the Fedora CoreOS release new nodes pivot to before k3s starts. Keep it equal to the fcos-os Plan's version (gitops/fcos-os/plan.yaml), which upgrades running nodes."
   # renovate: datasource=custom.fedora-coreos-release depName=fedora-coreos-release
-  default = "45.20261030.3.1"
+  default = "45.20261118.3.1"
 }
 
 variable "fcos_stream" {

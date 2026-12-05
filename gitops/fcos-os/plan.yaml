@@ -35,7 +35,7 @@ spec:
   concurrency: 1
   exclusive: true
   # renovate: datasource=custom.fedora-coreos-release depName=fedora-coreos-release
-  version: "45.20261030.3.1"
+  version: "45.20261118.3.1"
   nodeSelector:
     matchLabels:
       k3s-oci.io/os: fcos
