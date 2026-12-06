@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   terraform:
-    uses: mbologna/.github/.github/workflows/terraform-ci.yml@a4be3f9f43e28b86a2257af92550de1b7a855ea7 # main
+    uses: mbologna/.github/.github/workflows/terraform-ci.yml@fa4608cbce429be870ae018fd43c70fcee44d110 # main
     with:
       opentofu_version: "1.13.10"
       enable_shellcheck: true
