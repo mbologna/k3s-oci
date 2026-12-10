@@ -75,7 +75,7 @@
       ]
     },
     {
-      "description": "openSUSE Leap, from get.opensuse.org's distributions API (custom.opensuse-leap): endoflife.date added Leap releases weeks late (16.1 was missing while openSUSE already called it Stable). The datasource keeps releases in state Stable or EOL, so Beta and RC builds never match. The API has no release dates, so timestamp-optional: with the default timestamp-required the preset's 14-day minor gate would hold a dateless update forever; openSUSE's Stable state is the gate instead. The image is a custom import, so the bump cannot reach nodes by itself: after it merges, new nodes keep booting the newest imported image and plans warn (checks.tf) until the new release is imported, then pick it up without os_image_id. The group keeps vars.tf and the import script in one PR, outside the preset's weekly maintenance group. allowedVersions drops the legacy 42.x numbering (Leap 42.1-42.3, 2015-2017), which sorts above 16.0.",
+      "description": "openSUSE Leap, from get.opensuse.org's distributions API (custom.opensuse-leap): endoflife.date added Leap releases weeks late (16.1 was missing while openSUSE already called it Stable). The datasource keeps releases in state Stable or EOL, so Beta and RC builds never match. The API has no release dates (nor do the download server's directory times, which change with every sync), so no age gate: 0 days, as openSUSE's Stable state is the gate. Not timestamp-optional, which waived the gate and listed a repository problem on the dashboard (2026-12); with the default timestamp-required the preset's 14-day minor gate would hold a dateless update forever. The image is a custom import, so the bump cannot reach nodes by itself: after it merges, new nodes keep booting the newest imported image and plans warn (checks.tf) until the new release is imported, then pick it up without os_image_id. The group keeps vars.tf and the import script in one PR, outside the preset's weekly maintenance group. allowedVersions drops the legacy 42.x numbering (Leap 42.1-42.3, 2015-2017), which sorts above 16.0.",
       "matchDatasources": [
         "custom.opensuse-leap"
       ],
@@ -83,14 +83,14 @@
         "opensuse-leap"
       ],
       "allowedVersions": "!/^42\\./",
-      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "minimumReleaseAge": "0 days",
       "prBodyNotes": [
         "New openSUSE Leap release: run `scripts/import-opensuse-aarch64.sh` (now defaulting to the new release) after merging. Until then plans warn and a rebuild boots the newest image already imported; afterwards the next full rebuild boots the new release without `os_image_id` (unless you pin it). Running nodes and pool replacements keep their image."
       ],
       "groupName": "opensuse"
     },
     {
-      "description": "Fedora CoreOS release the cluster runs (custom.fedora-coreos-release): fcos_os_version in vars.tf and the fcos-os Plan's version move together. Merging rolls the release out to FCOS clusters (the Plan, in its Tue-Thu window, one drained node at a time, along the update graph), as an OpenShift upgrade carries the OS image. The gate is FCOS's own phased rollout: the datasource only lists releases whose rollout has finished (update graph at rollout_wariness=1), so a release reaches the cluster a day or so after FCOS starts offering it, after its two weeks in testing. The graph has no release dates, hence timestamp-optional.",
+      "description": "Fedora CoreOS release the cluster runs (custom.fedora-coreos-release): fcos_os_version in vars.tf and the fcos-os Plan's version move together. Merging rolls the release out to FCOS clusters (the Plan, in its Tue-Thu window, one drained node at a time, along the update graph), as an OpenShift upgrade carries the OS image. The gate is FCOS's own phased rollout: the datasource only lists releases whose rollout has finished (update graph at rollout_wariness=1), so a release reaches the cluster a day or so after FCOS starts offering it, after its two weeks in testing. The release date is the rollout's start (the datasource), and the 1-day gate is the rollout itself (its duration_minutes is 1440): the preset's 14-day minor gate would outlast the two-week release cadence, and a release loses its date once a newer one arrives, so it would never pass. Not timestamp-optional, which waived the gate and listed a repository problem on the dashboard (2026-12).",
       "matchDatasources": [
         "custom.fedora-coreos-release"
       ],
@@ -98,7 +98,7 @@
         "fedora-coreos-release"
       ],
       "versioning": "loose",
-      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "minimumReleaseAge": "1 day",
       "groupName": "fedora-coreos-release",
       "automerge": true,
       "prBodyNotes": [
@@ -115,10 +115,10 @@
   ],
   "customDatasources": {
     "fedora-coreos-release": {
-      "description": "Fedora CoreOS release the cluster runs (vars.tf fcos_os_version, gitops/fcos-os/plan.yaml version): the stable releases FCOS's update graph offers a client with rollout_wariness=1, i.e. only releases whose phased rollout has finished (the update server drops the edges into a release until its rollout reaches the client's wariness). A release with an incoming edge is one the graph lets nodes move to.",
+      "description": "Fedora CoreOS release the cluster runs (vars.tf fcos_os_version, gitops/fcos-os/plan.yaml version): the stable releases FCOS's update graph offers a client with rollout_wariness=1, i.e. only releases whose phased rollout has finished (the update server drops the edges into a release until its rollout reaches the client's wariness). A release with an incoming edge is one the graph lets nodes move to. Its release date is when its rollout started (org.fedoraproject.coreos.updates.start_epoch): the graph keeps that on the newest release only, which is the one an update moves to.",
       "defaultRegistryUrlTemplate": "https://updates.coreos.fedoraproject.org/v1/graph?basearch=aarch64&stream=stable&rollout_wariness=1&oci=true",
       "transformTemplates": [
-        "{\"homepage\": \"https://fedoraproject.org/coreos/release-notes/\", \"releases\": ($targets := $map(edges, function($e) { $e[1] }); $map($filter($map(nodes, function($n, $i) { {\"i\": $i, \"v\": $n.version} }), function($x) { $x.i in $targets }), function($x) { {\"version\": $x.v} }))}"
+        "{\"homepage\": \"https://fedoraproject.org/coreos/release-notes/\", \"releases\": ($targets := $map(edges, function($e) { $e[1] }); $map($filter($map(nodes, function($n, $i) { {\"i\": $i, \"v\": $n.version, \"t\": $n.metadata.\"org.fedoraproject.coreos.updates.start_epoch\"} }), function($x) { $x.i in $targets }), function($x) { $x.t ? {\"version\": $x.v, \"releaseTimestamp\": $fromMillis($number($x.t) * 1000)} : {\"version\": $x.v} }))}"
       ]
     },
     "opensuse-leap": {
