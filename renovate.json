@@ -43,7 +43,7 @@
       ]
     },
     {
-      "description": "The openSUSE Leap release scripts/import-image.sh imports (LEAP_VERSION), from openSUSE's own release API (custom.opensuse-leap). It reaches nodes only when they are created: the instances ignore image changes (compute.tf), so the PR's plan is empty. feat(os): so auto-release cuts a release that names the new OS instead of folding it into chore(deps).",
+      "description": "The openSUSE Leap release scripts/import-image.sh imports (LEAP_VERSION), from endoflife.date (custom.opensuse-leap, in the preset). It reaches nodes only when they are created: the instances ignore image changes (compute.tf), so the PR's plan is empty. feat(os): so auto-release cuts a release that names the new OS instead of folding it into chore(deps).",
       "matchDatasources": [
         "custom.opensuse-leap"
       ],
@@ -58,21 +58,20 @@
       ]
     },
     {
-      "description": "openSUSE Leap, from endoflife.date (custom.opensuse-leap), with release dates, so the preset's age gates apply and the update automerges (no manual reviews since 2026-12-10). get.opensuse.org's API, used before, has no dates, so the rule ran with no gate. The image is a custom import, so the bump cannot reach nodes by itself: after it merges, new nodes keep booting the newest imported image and plans warn (checks.tf) until the new release is imported, then pick it up without os_image_id. The group keeps vars.tf and the import script in one PR, outside the preset's weekly maintenance group. allowedVersions drops the legacy 42.x numbering (Leap 42.1-42.3, 2015-2017), which sorts above 16.0.",
+      "description": "openSUSE Leap, from endoflife.date (custom.opensuse-leap, shared in the preset, which drops the legacy 42.x numbering), with release dates, so the preset's age gates apply and the update automerges (no manual reviews since 2026-12-10). get.opensuse.org's API, used before, has no dates, so the rule ran with no gate. The image is a custom import, so the bump cannot reach nodes by itself: after it merges, new nodes keep booting the newest imported image and plans warn (checks.tf) until the new release is imported, then pick it up without os_image_id. The group keeps vars.tf and the import script in one PR, outside the preset's weekly maintenance group.",
       "matchDatasources": [
         "custom.opensuse-leap"
       ],
       "matchDepNames": [
         "opensuse-leap"
       ],
-      "allowedVersions": "!/^42\\./",
       "prBodyNotes": [
         "New openSUSE Leap release: run `scripts/import-opensuse-aarch64.sh` (now defaulting to the new release) after merging. Until then plans warn and a rebuild boots the newest image already imported; afterwards the next full rebuild boots the new release without `os_image_id` (unless you pin it). Running nodes and pool replacements keep their image."
       ],
       "groupName": "opensuse"
     },
     {
-      "description": "Fedora CoreOS release the cluster runs (custom.fedora-coreos-release): fcos_os_version in vars.tf and the fcos-os Plan's version move together. Merging rolls the release out to FCOS clusters (the Plan, in its Tue-Thu window, one drained node at a time, along the update graph), as an OpenShift upgrade carries the OS image. The gate is FCOS's own phased rollout: the datasource only lists releases whose rollout has finished (update graph at rollout_wariness=1), so a release reaches the cluster a day or so after FCOS starts offering it, after its two weeks in testing. The release date is the rollout's start (the datasource), and the 1-day gate is the rollout itself (its duration_minutes is 1440): the preset's 14-day minor gate would outlast the two-week release cadence, and a release loses its date once a newer one arrives, so it would never pass. Not timestamp-optional, which waived the gate and listed a repository problem on the dashboard (2026-12).",
+      "description": "Fedora CoreOS release the cluster runs (custom.fedora-coreos-release): fcos_os_version in vars.tf and the fcos-os Plan's version move together. Merging rolls the release out to FCOS clusters (the Plan, in its Tue-Thu window, one drained node at a time, along the update graph), as an OpenShift upgrade carries the OS image. The preset's age gates apply, counted from the snapshot date in the version (the datasource): a stable release is about two weeks past it when its rollout starts, and the datasource lists it only once the rollout has finished, so a new stable release (a minor under loose versioning, 14 days) and a respin (a patch, 7 days) pass on arrival, and a new Fedora major waits 30 days from its first snapshot, about two weeks after it reaches stable. The 1-day gate counted from the rollout start until 2026-12-10.",
       "matchDatasources": [
         "custom.fedora-coreos-release"
       ],
@@ -80,7 +79,6 @@
         "fedora-coreos-release"
       ],
       "versioning": "loose",
-      "minimumReleaseAge": "1 day",
       "groupName": "fedora-coreos-release",
       "automerge": true,
       "prBodyNotes": [
@@ -97,18 +95,10 @@
   ],
   "customDatasources": {
     "fedora-coreos-release": {
-      "description": "Fedora CoreOS release the cluster runs (vars.tf fcos_os_version, gitops/fcos-os/plan.yaml version): the stable releases FCOS's update graph offers a client with rollout_wariness=1, i.e. only releases whose phased rollout has finished (the update server drops the edges into a release until its rollout reaches the client's wariness). A release with an incoming edge is one the graph lets nodes move to. Its release date is when its rollout started (org.fedoraproject.coreos.updates.start_epoch): the graph keeps that on the newest release only, which is the one an update moves to.",
+      "description": "Fedora CoreOS release the cluster runs (vars.tf fcos_os_version, gitops/fcos-os/plan.yaml version): the stable releases FCOS's update graph offers a client with rollout_wariness=1, i.e. only releases whose phased rollout has finished (the update server drops the edges into a release until its rollout reaches the client's wariness). A release with an incoming edge is one the graph lets nodes move to. Its release date is the snapshot date in its version (45.20261118.3.1: 2026-11-18), when its content was frozen and shipped to the testing stream; the same build reaches stable about two weeks later (45.20261118.3.1 started its rollout on 2026-12-03). The graph's rollout start (org.fedoraproject.coreos.updates.start_epoch) is kept on the newest release only, so it can't date the others.",
       "defaultRegistryUrlTemplate": "https://updates.coreos.fedoraproject.org/v1/graph?basearch=aarch64&stream=stable&rollout_wariness=1&oci=true",
       "transformTemplates": [
-        "{\"homepage\": \"https://fedoraproject.org/coreos/release-notes/\", \"releases\": ($targets := $map(edges, function($e) { $e[1] }); $map($filter($map(nodes, function($n, $i) { {\"i\": $i, \"v\": $n.version, \"t\": $n.metadata.\"org.fedoraproject.coreos.updates.start_epoch\"} }), function($x) { $x.i in $targets }), function($x) { $x.t ? {\"version\": $x.v, \"releaseTimestamp\": $fromMillis($number($x.t) * 1000)} : {\"version\": $x.v} }))}"
-      ]
-    },
-    "opensuse-leap": {
-      "description": "openSUSE Leap releases from endoflife.date, with their release dates, so an update waits out its age gate and automerges (no manual reviews since 2026-12-10). get.opensuse.org's distributions API, used before, lists a release the day it ships but has no dates; endoflife.date adds a release weeks later (no 16.1 on 2026-12-10), which matters little for a yearly release behind a 14-day gate. The legacy 42.x numbering, which sorts above 16.x, is dropped.",
-      "defaultRegistryUrlTemplate": "https://endoflife.date/api/v1/products/opensuse/",
-      "format": "json",
-      "transformTemplates": [
-        "{\"homepage\": \"https://get.opensuse.org/leap/\", \"releases\": [result.releases[$number(name) < 40 and releaseDate != null].{\"version\": name, \"releaseTimestamp\": releaseDate}]}"
+        "{\"homepage\": \"https://fedoraproject.org/coreos/release-notes/\", \"releases\": ($targets := $map(edges, function($e) { $e[1] }); $map($filter($map(nodes, function($n, $i) { {\"i\": $i, \"v\": $n.version} }), function($x) { $x.i in $targets }), function($x) { ($s := $split($x.v, \".\")[1]; {\"version\": $x.v, \"releaseTimestamp\": $substring($s, 0, 4) & \"-\" & $substring($s, 4, 2) & \"-\" & $substring($s, 6, 2) & \"T00:00:00Z\"}) }))}"
       ]
     }
   },
