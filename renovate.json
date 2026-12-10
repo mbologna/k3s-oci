@@ -43,23 +43,6 @@
       ]
     },
     {
-      "description": "k3s majors upgrade the cluster through system-upgrade-controller as soon as they merge: a person reviews them.",
-      "matchDepNames": [
-        "k3s-io/k3s"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "manual-review"
-      ],
-      "prBodyNotes": [
-        "**Why this waits for you:** a k3s major upgrades the cluster through system-upgrade-controller in its next window, one node at a time. Read the release notes for removed APIs first."
-      ]
-    },
-    {
       "description": "The openSUSE Leap release scripts/import-image.sh imports (LEAP_VERSION), from openSUSE's own release API (custom.opensuse-leap). It reaches nodes only when they are created: the instances ignore image changes (compute.tf), so the PR's plan is empty. feat(os): so auto-release cuts a release that names the new OS instead of folding it into chore(deps).",
       "matchDatasources": [
         "custom.opensuse-leap"
@@ -75,7 +58,7 @@
       ]
     },
     {
-      "description": "openSUSE Leap, from get.opensuse.org's distributions API (custom.opensuse-leap): endoflife.date added Leap releases weeks late (16.1 was missing while openSUSE already called it Stable). The datasource keeps releases in state Stable or EOL, so Beta and RC builds never match. The API has no release dates (nor do the download server's directory times, which change with every sync), so no age gate: 0 days, as openSUSE's Stable state is the gate. Not timestamp-optional, which waived the gate and listed a repository problem on the dashboard (2026-12); with the default timestamp-required the preset's 14-day minor gate would hold a dateless update forever. The image is a custom import, so the bump cannot reach nodes by itself: after it merges, new nodes keep booting the newest imported image and plans warn (checks.tf) until the new release is imported, then pick it up without os_image_id. The group keeps vars.tf and the import script in one PR, outside the preset's weekly maintenance group. allowedVersions drops the legacy 42.x numbering (Leap 42.1-42.3, 2015-2017), which sorts above 16.0.",
+      "description": "openSUSE Leap, from endoflife.date (custom.opensuse-leap), with release dates, so the preset's age gates apply and the update automerges (no manual reviews since 2026-12-10). get.opensuse.org's API, used before, has no dates, so the rule ran with no gate. The image is a custom import, so the bump cannot reach nodes by itself: after it merges, new nodes keep booting the newest imported image and plans warn (checks.tf) until the new release is imported, then pick it up without os_image_id. The group keeps vars.tf and the import script in one PR, outside the preset's weekly maintenance group. allowedVersions drops the legacy 42.x numbering (Leap 42.1-42.3, 2015-2017), which sorts above 16.0.",
       "matchDatasources": [
         "custom.opensuse-leap"
       ],
@@ -83,7 +66,6 @@
         "opensuse-leap"
       ],
       "allowedVersions": "!/^42\\./",
-      "minimumReleaseAge": "0 days",
       "prBodyNotes": [
         "New openSUSE Leap release: run `scripts/import-opensuse-aarch64.sh` (now defaulting to the new release) after merging. Until then plans warn and a rebuild boots the newest image already imported; afterwards the next full rebuild boots the new release without `os_image_id` (unless you pin it). Running nodes and pool replacements keep their image."
       ],
@@ -122,10 +104,11 @@
       ]
     },
     "opensuse-leap": {
-      "description": "openSUSE Leap releases from openSUSE's distributions API (also behind get.opensuse.org), released ones only: state Stable or EOL.",
-      "defaultRegistryUrlTemplate": "https://get.opensuse.org/api/v0/distributions.json",
+      "description": "openSUSE Leap releases from endoflife.date, with their release dates, so an update waits out its age gate and automerges (no manual reviews since 2026-12-10). get.opensuse.org's distributions API, used before, lists a release the day it ships but has no dates; endoflife.date adds a release weeks later (no 16.1 on 2026-12-10), which matters little for a yearly release behind a 14-day gate. The legacy 42.x numbering, which sorts above 16.x, is dropped.",
+      "defaultRegistryUrlTemplate": "https://endoflife.date/api/v1/products/opensuse/",
+      "format": "json",
       "transformTemplates": [
-        "{\"homepage\": \"https://get.opensuse.org/leap/\", \"releases\": [Leap[state in [\"Stable\", \"EOL\"]].{\"version\": version}]}"
+        "{\"homepage\": \"https://get.opensuse.org/leap/\", \"releases\": [result.releases[$number(name) < 40 and releaseDate != null].{\"version\": name, \"releaseTimestamp\": releaseDate}]}"
       ]
     }
   },
