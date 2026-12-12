@@ -164,7 +164,7 @@ variable "k3s_version" {
   type        = string
   description = "Exact k3s release for new nodes (v1.37.2+k3s1), or null to follow k3s_channel. On os_family = flatcar it picks the sysext, and is required."
   # renovate: datasource=github-releases depName=k3s-io/k3s
-  default = "v1.37.2+k3s1"
+  default = "v1.37.3+k3s1"
 
   validation {
     condition     = var.k3s_version == null || can(regex("^v[0-9]+\\.[0-9]+\\.[0-9]+\\+k3s[0-9]+$", var.k3s_version))
