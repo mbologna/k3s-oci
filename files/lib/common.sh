@@ -302,7 +302,7 @@ cap_journal() {
 # every supported OS). Helm 3: Helm 4 renames flags the bootstrap uses
 # (--atomic); renovate.json holds it below 4.
 # renovate: datasource=github-releases depName=helm/helm
-HELM_VERSION="v3.22.1"
+HELM_VERSION="v3.22.2"
 
 HELM=/var/lib/k3s-oci/bin/helm
 
