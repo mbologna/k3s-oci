@@ -428,7 +428,7 @@ variable "tailscale_sysext_version" {
   type        = string
   description = "os_family = flatcar with enable_tailscale: the Tailscale system extension new nodes start with, from the Flatcar sysext bakery (which builds every Tailscale release); systemd-sysupdate patches it from there. The other OSes install Tailscale's package from pkgs.tailscale.com."
   # renovate: datasource=github-releases depName=tailscale/tailscale
-  default = "v1.106.4"
+  default = "v1.106.5"
 
   validation {
     condition     = can(regex("^v[0-9]+\\.[0-9]+\\.[0-9]+$", var.tailscale_sysext_version))
