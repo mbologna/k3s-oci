@@ -31,7 +31,7 @@ jobs:
   auto-release:
     permissions:
       contents: write
-    uses: mbologna/.github/.github/workflows/auto-release.yml@945be30d8242a1334406ae17a9d7223d4ab8ef3d # main
+    uses: mbologna/.github/.github/workflows/auto-release.yml@cabc3869f5730221136d300dbf51cbaf07b800a8 # main
     with:
       strategy: conventional
       dispatch_tag_build: false
