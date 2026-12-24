@@ -1,6 +1,0 @@
-# One identity per person in git log and shortlog: the addresses older
-# commits carry map to the forge's no-reply address, which new commits use.
-Michele Bologna <530992+mbologna@users.noreply.github.com> <michele.bologna@gmail.com>
-Michele Bologna <530992+mbologna@users.noreply.github.com> <michele.bologna@suse.com>
-Michele Bologna <530992+mbologna@users.noreply.github.com> <github@michelebologna.net>
-Michele Bologna <530992+mbologna@users.noreply.github.com> <mbologna@users.noreply.github.com>
