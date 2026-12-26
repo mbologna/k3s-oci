@@ -71,7 +71,7 @@ spec:
           containers:
             - name: check
               # renovate: datasource=docker depName=curlimages/curl
-              image: curlimages/curl:8.23.0
+              image: curlimages/curl:8.24.0
               env:
                 # Shown in the alert; set it to your cluster_name.
                 - name: CLUSTER

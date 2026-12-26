@@ -204,7 +204,7 @@ variable "argocd_chart_version" {
   type        = string
   description = "argo-cd Helm chart the servers install through k3s's HelmChart controller. Keep it equal to the version gitops/apps/argocd.yaml pins: that Application adopts the release."
   # renovate: datasource=helm depName=argo-cd registryUrl=https://argoproj.github.io/argo-helm
-  default = "10.20.9"
+  default = "10.20.12"
 }
 
 variable "gitops_repo_url" {
@@ -428,7 +428,7 @@ variable "tailscale_sysext_version" {
   type        = string
   description = "os_family = flatcar with enable_tailscale: the Tailscale system extension new nodes start with, from the Flatcar sysext bakery (which builds every Tailscale release); systemd-sysupdate patches it from there. The other OSes install Tailscale's package from pkgs.tailscale.com."
   # renovate: datasource=github-releases depName=tailscale/tailscale
-  default = "v1.106.5"
+  default = "v1.106.7"
 
   validation {
     condition     = can(regex("^v[0-9]+\\.[0-9]+\\.[0-9]+$", var.tailscale_sysext_version))
