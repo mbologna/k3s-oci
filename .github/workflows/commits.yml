@@ -16,4 +16,4 @@ permissions:
 
 jobs:
   commits:
-    uses: mbologna/.github/.github/workflows/commits.yml@6e2d7fa5cdc8a1ba34b7008c8da05557a3ff040c # main
+    uses: mbologna/.github/.github/workflows/commits.yml@146e891786c8970c9b79a9df0a5d87ae47964334 # main
